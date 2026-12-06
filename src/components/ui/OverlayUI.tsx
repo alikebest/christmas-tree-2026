@@ -6,6 +6,8 @@ import {
   type ThemeId,
 } from '../../config/themes';
 
+export type MusicPlayback = 'paused' | 'buffering' | 'playing' | 'error';
+
 interface OverlayUIProps {
   theme: ThemeConfig;
   mode: SceneMode;
@@ -16,6 +18,7 @@ interface OverlayUIProps {
   gestureEnabled: boolean;
   gestureDebug: boolean;
   gestureStatus: string;
+  musicPlayback: MusicPlayback;
   zenMode: boolean;
   onSelectTheme: (id: ThemeId) => void;
   onToggleMode: () => void;
@@ -26,6 +29,7 @@ interface OverlayUIProps {
   onToggleGesture: () => void;
   onToggleGestureDebug: () => void;
   onResetView: () => void;
+  onToggleMusic: () => void;
   onToggleZenMode: () => void;
 }
 
@@ -39,6 +43,7 @@ export function OverlayUI({
   gestureEnabled,
   gestureDebug,
   gestureStatus,
+  musicPlayback,
   zenMode,
   onSelectTheme,
   onToggleMode,
@@ -49,26 +54,65 @@ export function OverlayUI({
   onToggleGesture,
   onToggleGestureDebug,
   onResetView,
+  onToggleMusic,
   onToggleZenMode,
 }: OverlayUIProps) {
-  if (zenMode) {
-    return (
-      <div className="hud-root">
-        <button
-          type="button"
-          className="glass-icon-btn zen-exit-btn"
-          onClick={onToggleZenMode}
-          title="显示界面"
+  const musicPlaying = musicPlayback === 'playing';
+  const musicActive = musicPlaying || musicPlayback === 'buffering';
+  const musicLabel = musicActive ? '暂停音乐' : musicPlayback === 'error' ? '音乐播放失败，点击重试' : '播放音乐';
+  const viewControls = (
+    <div className={`view-controls${zenMode ? ' zen-controls' : ''}`}>
+      <button
+        type="button"
+        className="glass-icon-btn"
+        onClick={onToggleZenMode}
+        aria-label={zenMode ? '显示界面' : '隐藏界面'}
+        title={zenMode ? '显示界面' : '纯净观景模式（隐藏 UI）'}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          {zenMode ? (
+            <>
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </>
+          ) : (
+            <>
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </>
+          )}
+        </svg>
+        {zenMode && <span>显示界面</span>}
+      </button>
+      <button
+        type="button"
+        className={`glass-icon-btn music-toggle${musicActive ? ' is-active' : ''}${musicPlaying ? ' is-playing' : ''}`}
+        onClick={onToggleMusic}
+        aria-label={musicLabel}
+        title={musicLabel}
+      >
+        <svg
+          className="music-note"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-          <span>显示界面</span>
-        </button>
-      </div>
-    );
-  }
+          <path d="M9 18V6l12-3v12M9 10l12-3" />
+          <ellipse cx="6" cy="18" rx="3" ry="2" />
+          <ellipse cx="18" cy="15" rx="3" ry="2" />
+        </svg>
+      </button>
+    </div>
+  );
+
+  if (zenMode) return <div className="hud-root">{viewControls}</div>;
 
   return (
     <div className="hud-root">
@@ -106,18 +150,7 @@ export function OverlayUI({
             })}
           </div>
 
-          <button
-            type="button"
-            className="glass-icon-btn"
-            onClick={onToggleZenMode}
-            title="纯净观景模式（隐藏 UI）"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-              <line x1="1" y1="1" x2="23" y2="23" />
-            </svg>
-          </button>
+          {viewControls}
         </div>
       </header>
 
@@ -165,7 +198,7 @@ export function OverlayUI({
               }`}
             />
             <span className="gesture-status-text">{gestureStatus}</span>
-            <span className="gesture-hints">张掌散开 · 握拳凝聚 · 移动转角</span>
+            <span className="gesture-hints">握拳散开 · 张掌成树 · 左右上下转角 · 前后缩放 · 👌 轮播 · X 隐藏画廊</span>
             <button
               type="button"
               className={`mini-pill-btn ${gestureDebug ? 'is-active' : ''}`}

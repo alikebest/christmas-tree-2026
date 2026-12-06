@@ -3,13 +3,14 @@ import { PHOTO_ITEMS } from '../../config/themes';
 
 interface PhotoModalProps {
   photoIndex: number | null;
+  autoPlay: boolean;
   onClose: () => void;
   onChangeIndex: (index: number) => void;
+  onToggleAutoPlay: () => void;
 }
 
-export function PhotoModal({ photoIndex, onClose, onChangeIndex }: PhotoModalProps) {
+export function PhotoModal({ photoIndex, autoPlay, onClose, onChangeIndex, onToggleAutoPlay }: PhotoModalProps) {
   const isOpen = photoIndex !== null && PHOTO_ITEMS.length > 0 && photoIndex < PHOTO_ITEMS.length;
-  const [autoPlay, setAutoPlay] = useState(false);
   const [exitingPhoto, setExitingPhoto] = useState<{ key: number; src: string; label: string } | null>(null);
   const lastIndexRef = useRef<number | null>(null);
   const transitionIdRef = useRef(0);
@@ -40,20 +41,6 @@ export function PhotoModal({ photoIndex, onClose, onChangeIndex }: PhotoModalPro
 
     lastIndexRef.current = photoIndex;
   }, [photoIndex]);
-
-  // Stop slideshow automatically when gallery closes
-  useEffect(() => {
-    if (!isOpen) setAutoPlay(false);
-  }, [isOpen]);
-
-  // Optional gentle slideshow mode
-  useEffect(() => {
-    if (!isOpen || !autoPlay) return;
-    const timer = window.setInterval(() => {
-      onChangeIndex((photoIndex + 1) % PHOTO_ITEMS.length);
-    }, 4500);
-    return () => window.clearInterval(timer);
-  }, [isOpen, autoPlay, photoIndex, onChangeIndex]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -135,7 +122,7 @@ export function PhotoModal({ photoIndex, onClose, onChangeIndex }: PhotoModalPro
             <button
               type="button"
               className={`drawer-icon-btn ${autoPlay ? 'is-active' : ''}`}
-              onClick={() => setAutoPlay((v) => !v)}
+              onClick={onToggleAutoPlay}
               aria-label={autoPlay ? '暂停轮播' : '自动轮播'}
               title={autoPlay ? '暂停轮播' : '自动轮播'}
             >

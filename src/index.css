@@ -203,10 +203,49 @@ body,
   background: rgba(20, 26, 40, 0.75);
 }
 
-.zen-exit-btn {
+.view-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zen-controls {
   position: absolute;
   top: 28px;
   right: 34px;
+}
+
+.music-toggle {
+  flex: none;
+  width: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.music-toggle.is-active {
+  color: var(--accent, #f5d07a);
+  border-color: color-mix(in srgb, var(--accent, #f5d07a) 55%, transparent);
+}
+
+.music-note {
+  transform-origin: center;
+  animation: music-note-spin 2.8s linear infinite paused;
+}
+
+.music-toggle.is-playing .music-note {
+  animation-play-state: running;
+}
+
+@keyframes music-note-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-note {
+    animation: none;
+  }
 }
 
 /* Footer Floating Dock */
@@ -1025,6 +1064,11 @@ body,
   .top-right-controls {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .zen-controls {
+    top: 16px;
+    right: 14px;
   }
 
   .theme-chip {

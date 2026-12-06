@@ -1,9 +1,9 @@
-import { Component, type ErrorInfo, type ReactNode, useCallback, useRef, useState } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
-import { THEMES, TREE_CONFIG, type SceneMode, type ThemeId } from './config/themes';
-import { ChristmasScene, type GestureVelocity } from './components/scene/ChristmasScene';
-import { OverlayUI } from './components/ui/OverlayUI';
+import { PHOTO_ITEMS, THEMES, TREE_CONFIG, type SceneMode, type ThemeId } from './config/themes';
+import { ChristmasScene, type GestureCameraInput } from './components/scene/ChristmasScene';
+import { OverlayUI, type MusicPlayback } from './components/ui/OverlayUI';
 import { PhotoModal } from './components/ui/PhotoModal';
 import { GestureController } from './components/GestureController';
 
@@ -55,13 +55,52 @@ export default function App() {
   const [gestureEnabled, setGestureEnabled] = useState(false);
   const [gestureDebug, setGestureDebug] = useState(false);
   const [gestureStatus, setGestureStatus] = useState('准备启动手势识别...');
-  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
+  const [photoPlayback, setPhotoPlayback] = useState<{ index: number; autoPlay: boolean; visible: boolean } | null>(null);
+  const [musicPlayback, setMusicPlayback] = useState<MusicPlayback>('paused');
   const [zenMode, setZenMode] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [sceneReady, setSceneReady] = useState(false);
 
-  const gestureVelocityRef = useRef<GestureVelocity>({ azimuth: 0, polar: 0 });
+  const gestureCameraInputRef = useRef<GestureCameraInput>({ azimuthDelta: 0, polarDelta: 0, zoomDelta: 0 });
+  const musicRef = useRef<HTMLAudioElement>(null);
   const theme = THEMES[themeId];
+  const selectedPhotoIndex = photoPlayback?.visible ? photoPlayback.index : null;
+  const galleryOpen = selectedPhotoIndex !== null;
+  const autoPlayPhotos = photoPlayback?.autoPlay ?? false;
+
+  useEffect(() => {
+    if (!autoPlayPhotos || selectedPhotoIndex === null || PHOTO_ITEMS.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setPhotoPlayback((current) => {
+        if (!current?.visible || !current.autoPlay || current.index !== selectedPhotoIndex) return current;
+        return { ...current, index: (current.index + 1) % PHOTO_ITEMS.length };
+      });
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [autoPlayPhotos, selectedPhotoIndex]);
+
+  const handleSelectPhoto = useCallback((index: number) => {
+    setPhotoPlayback((current) => ({ index, autoPlay: current?.autoPlay ?? false, visible: true }));
+  }, []);
+
+  const handleChangePhotoIndex = useCallback((index: number) => {
+    setPhotoPlayback((current) => current?.visible ? { ...current, index } : current);
+  }, []);
+
+  const handleCloseGallery = useCallback(() => setPhotoPlayback(null), []);
+
+  const handleHideGallery = useCallback(() => {
+    setPhotoPlayback((current) => current?.visible ? { ...current, visible: false, autoPlay: false } : current);
+  }, []);
+
+  const handleTogglePhotoPlayback = useCallback(() => {
+    if (PHOTO_ITEMS.length === 0) return false;
+    setPhotoPlayback((current) => current?.visible
+      ? { ...current, autoPlay: !current.autoPlay }
+      : { index: current?.index ?? 0, autoPlay: true, visible: true }
+    );
+    return true;
+  }, []);
 
   const handleToggleMode = useCallback(() => {
     setMode((prev) => (prev === 'FORMED' ? 'CHAOS' : 'FORMED'));
@@ -98,6 +137,21 @@ export default function App() {
     setResetSignal((n) => n + 1);
   }, []);
 
+  const handleToggleMusic = useCallback(() => {
+    const music = musicRef.current;
+    if (!music) return;
+
+    if (!music.paused) {
+      music.pause();
+      return;
+    }
+
+    void music.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setMusicPlayback('error');
+    });
+  }, []);
+
   return (
     <div
       className="app-shell"
@@ -111,6 +165,22 @@ export default function App() {
     >
       {/* Subtle Ambient Vignette Backdrop */}
       <div className="ambient-glow" aria-hidden="true" />
+
+      <audio
+        ref={musicRef}
+        src={`${import.meta.env.BASE_URL}Christmas.mp3`}
+        preload="none"
+        loop
+        hidden
+        onPlay={() => setMusicPlayback('buffering')}
+        onPlaying={() => setMusicPlayback('playing')}
+        onWaiting={(event) => {
+          if (!event.currentTarget.paused) setMusicPlayback('buffering');
+        }}
+        onPause={() => setMusicPlayback('paused')}
+        onEnded={() => setMusicPlayback('paused')}
+        onError={() => setMusicPlayback('error')}
+      />
 
       {/* 3D WebGL Canvas */}
       <div className="canvas-stage">
@@ -134,10 +204,10 @@ export default function App() {
               showSnow={showSnow}
               snowCount={snowCount}
               showPhotos={showPhotos}
-              galleryOpen={selectedPhotoIndex !== null}
+              galleryOpen={galleryOpen}
               resetSignal={resetSignal}
-              gestureVelocityRef={gestureVelocityRef}
-              onSelectPhoto={setSelectedPhotoIndex}
+              gestureCameraInputRef={gestureCameraInputRef}
+              onSelectPhoto={handleSelectPhoto}
             />
           </Canvas>
         </SceneErrorBoundary>
@@ -154,6 +224,7 @@ export default function App() {
         gestureEnabled={gestureEnabled}
         gestureDebug={gestureDebug}
         gestureStatus={gestureStatus}
+        musicPlayback={musicPlayback}
         zenMode={zenMode}
         onSelectTheme={setThemeId}
         onToggleMode={handleToggleMode}
@@ -164,6 +235,7 @@ export default function App() {
         onToggleGesture={handleToggleGesture}
         onToggleGestureDebug={() => setGestureDebug((v) => !v)}
         onResetView={handleResetView}
+        onToggleMusic={handleToggleMusic}
         onToggleZenMode={() => setZenMode((v) => !v)}
       />
 
@@ -171,16 +243,22 @@ export default function App() {
       <GestureController
         enabled={gestureEnabled}
         debugMode={gestureDebug}
+        galleryOpen={galleryOpen}
         onModeChange={setMode}
+        onThemeChange={setThemeId}
+        onTogglePhotoPlayback={handleTogglePhotoPlayback}
+        onHideGallery={handleHideGallery}
         onStatusChange={setGestureStatus}
-        velocityRef={gestureVelocityRef}
+        cameraInputRef={gestureCameraInputRef}
       />
 
       {/* Polaroid Photo Lightbox */}
       <PhotoModal
         photoIndex={selectedPhotoIndex}
-        onClose={() => setSelectedPhotoIndex(null)}
-        onChangeIndex={setSelectedPhotoIndex}
+        autoPlay={autoPlayPhotos}
+        onClose={handleCloseGallery}
+        onChangeIndex={handleChangePhotoIndex}
+        onToggleAutoPlay={handleTogglePhotoPlayback}
       />
 
       {/* Smooth Entry Loading Veil */}
